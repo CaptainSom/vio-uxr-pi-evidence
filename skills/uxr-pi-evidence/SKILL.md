@@ -36,6 +36,8 @@ State these three things briefly before proceeding. This anchors the retrieval s
 
 ## Token discipline
 
+This skill exists to avoid two failure modes: burning tokens reading the whole repository, and giving a shallow answer because you only looked at the first match. The fix for both is the same: rank before you fetch, fetch only the best matches, and stop on a budget — not on vibes.
+
 - Fetch the index **once** per session. If it was already fetched (e.g. via ask-uxr earlier in this session), use the cached version — do not re-fetch.
 - Never fetch a report without first completing a ranking step that names why it is a top candidate.
 - Never re-fetch a report already pulled in this session.
@@ -52,7 +54,9 @@ Against the cached index, score every row by relevance to the **core user proble
 - Study type — prefer Product (live behaviour) over Test stimuli (prototype reactions) when both exist and are equally relevant
 - Recency — tiebreak only between comparably relevant rows
 
-Select the **top 3 candidates**. For each, write one line explaining why it made the cut. Do not show this ranking to the user unless asked — it is internal scaffolding.
+**Short-circuit rule:** If the index AI-summary fields already contain enough to populate a finding without opening the report (e.g. a clear quantitative result or a named behaviour), use the summary as the source and skip fetching that report. Cite it as: *Source: UXR Archive Index summary*.
+
+Select the **top 3 candidates** to fetch. For each, write one line explaining why it made the cut. Do not show this ranking to the user unless asked — it is internal scaffolding.
 
 ---
 
@@ -60,9 +64,12 @@ Select the **top 3 candidates**. For each, write one line explaining why it made
 
 Fetch the top 3 ranked reports. For each report, extract only the findings that are directly relevant to the problem statement. Do not summarise the whole report.
 
+For any report whose fetch exceeds the tool's size limit, delegate it to a subagent whose job is to extract only the content relevant to this problem statement — findings, quotes, sample sizes, method — not a generic summary of the whole report.
+
 For each finding, note:
 - The specific finding text (quote or close paraphrase with the source)
-- Sample size and method (for the evidence status)
+- Sample size and method
+- Study type — prototype/concept test or live product behaviour
 - Whether it directly addresses the problem or is adjacent
 
 ---
@@ -75,7 +82,12 @@ If there is a genuine gap on the core problem:
 - Fetch the next 1-2 candidates from the ranked list
 - Re-check once
 
-If the gap persists, note it in the output under a "Gaps" line. Do not invent evidence to fill it.
+If the gap persists after the escalation round, note it in the output. Do not invent evidence to fill it.
+
+**Cap communication:** If the cap is hit and the gap is not resolved, write explicitly:
+> "Checked [N] studies — no direct evidence found on [specific gap]. Want me to keep going?"
+
+Never silently stop. Continuing past the cap is the user's call, not yours.
 
 ---
 
@@ -93,6 +105,9 @@ Drop any finding that is:
 - A recommendation rather than a finding (recommendations belong in the PI hypothesis, not Supporting Evidence)
 - Only useful to someone who has read the full report (must be self-contained)
 
+**Contradiction rule:** If two selected findings conflict on the same point, do not silently resolve or merge them. Note the contradiction inline beneath the affected finding:
+> *Contradicted by: [Study title](link), which found [X]. Both findings are included — the disagreement is unresolved in the current research.*
+
 Order the output: most directly relevant to the problem statement first.
 
 ---
@@ -109,20 +124,30 @@ Then output up to 5 bullets in this format:
 1. [Finding in one clear sentence, framed in the context of the problem statement — not a raw excerpt.]
    Supported by: [Study title](notion-link) | [Researcher] | [Date] | [Method, n if available]
    Evidence status: Directly Researched / Partially Researched / Not Directly Researched
+   [Limitation: one sentence, only if sample, date, or research setup would change how a stakeholder acts on this finding.]
+   [Contradicted by: Study title (link) — one sentence on what it found instead. Only include if a genuine conflict exists.]
 
 2. ...
 ```
 
-Rules for the finding sentence:
+**Rules for the finding sentence:**
 - Write it so a stakeholder who has not read the study can understand it without context
 - Frame it in terms of the user problem — not in terms of the study design
 - One sentence only. If it needs two, the finding is too complex for this section — split or drop it
 - Do not start with "The study found that" or "Research shows" — lead with the user behaviour or outcome
+- If the finding comes from a prototype or concept test, append: *(Prototype test — reflects reactions to a stimulus, not live product behaviour)*
 
-Rules for Evidence status per bullet:
+**Rules for Evidence status per bullet:**
 - **Directly Researched** — the study directly addressed this aspect of the problem
 - **Partially Researched** — the study addressed a related topic but not the exact problem; the finding is adjacent evidence
 - **Not Directly Researched** — no study in the archive addresses this aspect; only include this label if you are noting a gap, not attaching it to a finding
+
+**Rules for the Limitation line:**
+- Only include if one of these three dimensions meaningfully undermines the finding:
+  - **Research setup** — prototype or concept test rather than live product behaviour
+  - **Sample** — small, narrow, or skewed (name the specific constraint, e.g. "n=6, German mobile users only")
+  - **Date** — old enough that the product or user base may have changed
+- If none apply, omit the line entirely — do not write a placeholder or boilerplate caveat
 
 ---
 
@@ -131,7 +156,7 @@ Rules for Evidence status per bullet:
 After the bullets, add:
 
 ```
-Gaps: [One sentence describing what the research does not cover, if anything. If coverage is strong, write "No major gaps identified for this problem statement."]
+Gaps: [One sentence on what the research does not cover for this problem. If coverage is strong, write "No major gaps identified for this problem statement."]
 
 Archive coverage: Studies from March 2025 onward. Older research may exist but is not yet indexed.
 ```
@@ -146,3 +171,5 @@ Archive coverage: Studies from March 2025 onward. Older research may exist but i
 - Add more than 5 bullets
 - Re-fetch the index or a report already pulled this session
 - Write a finding sentence the reader needs external context to understand
+- Silently stop when the fetch cap is hit — always tell the user what was checked and what is still missing
+- Resolve a contradiction between studies without surfacing it
